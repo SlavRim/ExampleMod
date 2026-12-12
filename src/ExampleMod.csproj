@@ -1,0 +1,8 @@
+<Project Sdk="SlavRim.ModSdk">
+
+	<PropertyGroup>
+		<ModName>ExampleMod</ModName>
+		<RootNamespace>ExampleMod</RootNamespace>
+	</PropertyGroup>
+
+</Project>
