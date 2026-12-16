@@ -1,0 +1,161 @@
+name: sdk-update
+
+# Moves the SlavRim.ModSdk / SlavRim.ModTool pins to a newly published version, regenerates the
+# files the new tool produces, verifies the build, and opens a PR (auto-merged once CI passes).
+#
+# Triggered by the ModSdk release workflow right after it publishes, by hand, or weekly as a
+# backstop. Changes a release needs beyond the pins (prepared and tested against the new SDK
+# before it was published) go on a branch named sdk/<version>, e.g. sdk/0.4.0: this workflow
+# then commits onto that branch and proposes it, so they land together with the pin bump.
+#
+# Needs the same GitHub App as ModSdk (vars.SDK_BOT_APP_ID, secrets.SDK_BOT_PRIVATE_KEY): a PR
+# pushed with GITHUB_TOKEN would not start the build workflow, so it could never pass its checks.
+
+on:
+  repository_dispatch:
+    types: [ sdk-released ]
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Version to pin (empty = latest on NuGet)
+        required: false
+  schedule:
+    - cron: "0 6 * * 1"
+
+concurrency:
+  group: sdk-update
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  update:
+    name: Update SDK pins
+    runs-on: ubuntu-latest
+    env:
+      BASE: main
+      UPDATE: sdk-update
+    steps:
+      - name: Create token
+        id: token
+        uses: actions/create-github-app-token@v2
+        with:
+          app-id: ${{ vars.SDK_BOT_APP_ID }}
+          private-key: ${{ secrets.SDK_BOT_PRIVATE_KEY }}
+
+      - uses: actions/checkout@v4
+        with:
+          token: ${{ steps.token.outputs.token }}
+          fetch-depth: 0
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Resolve version
+        id: version
+        env:
+          REQUESTED: ${{ github.event.client_payload.version || inputs.version }}
+        run: |
+          version="$REQUESTED"
+          if [ -z "$version" ]; then
+            # The latest stable tool; the SDK and tool always share a version.
+            version="$(curl -fsS 'https://api.nuget.org/v3-flatcontainer/slavrim.modtool/index.json' \
+              | jq -r '[.versions[] | select(test("-") | not)] | last // empty')"
+          fi
+          if ! [[ "$version" =~ ^[0-9]+(\.[0-9]+){1,3}(-[0-9A-Za-z.-]+)?$ ]]; then
+            echo "::error::Invalid or missing version: '$version'"
+            exit 1
+          fi
+          echo "Version: $version"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+      - name: Select branch
+        id: branch
+        env:
+          NEXT: sdk/${{ steps.version.outputs.version }}
+        run: |
+          if git ls-remote --exit-code --heads origin "$NEXT" > /dev/null; then
+            git checkout -B "$NEXT" "origin/$NEXT"
+            echo "name=$NEXT" >> "$GITHUB_OUTPUT"
+          else
+            git checkout -B "$UPDATE" "origin/$BASE"
+            echo "name=$UPDATE" >> "$GITHUB_OUTPUT"
+          fi
+
+      # A version is pushed to NuGet minutes before restore can see it.
+      - name: Wait for NuGet
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          lower="$(echo "$VERSION" | tr '[:upper:]' '[:lower:]')"
+          for attempt in $(seq 1 60); do
+            missing=0
+            for id in slavrim.modsdk slavrim.modtool; do
+              curl -fsS "https://api.nuget.org/v3-flatcontainer/$id/index.json" \
+                | jq -e --arg v "$lower" '.versions | index($v)' > /dev/null || missing=1
+            done
+            if [ "$missing" = 0 ]; then
+              echo "Both packages are available."
+              exit 0
+            fi
+            echo "Not on NuGet yet (attempt $attempt); waiting."
+            sleep 30
+          done
+          echo "::error::$VERSION did not appear on NuGet within 30 minutes."
+          exit 1
+
+      # Installs the new tool first, so the steps below use the version being pinned (the pinned
+      # one may predate update --package-version or generate different files).
+      - name: Pin the new version
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          dotnet tool update SlavRim.ModTool --local --version "$VERSION"
+          dotnet tool run rim-mod-tool -- update --package-version "$VERSION"
+
+      - name: Regenerate files
+        run: dotnet tool run rim-mod-tool -- sync
+
+      - name: Build and verify all versions
+        run: dotnet tool run rim-mod-tool -- verify
+
+      - name: Commit and open PR
+        env:
+          GH_TOKEN: ${{ steps.token.outputs.token }}
+          APP_SLUG: ${{ steps.token.outputs.app-slug }}
+          BRANCH: ${{ steps.branch.outputs.name }}
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          if [ "$BRANCH" = "$UPDATE" ] && git diff --quiet; then
+            echo "Already on $VERSION; nothing to do."
+            exit 0
+          fi
+
+          user_id="$(gh api "/users/${APP_SLUG}[bot]" --jq .id)"
+          git config user.name "${APP_SLUG}[bot]"
+          git config user.email "${user_id}+${APP_SLUG}[bot]@users.noreply.github.com"
+
+          if ! git diff --quiet; then
+            git commit -am "Update SlavRim.ModSdk and SlavRim.ModTool to $VERSION"
+          fi
+
+          if [ "$BRANCH" = "$UPDATE" ]; then
+            git push --force origin "$BRANCH"
+          else
+            git push origin "$BRANCH"
+          fi
+
+          title="Update SDK to $VERSION"
+          body="Pins SlavRim.ModSdk and SlavRim.ModTool $VERSION and regenerates the files the new tool produces. Opened by the sdk-update workflow."
+          if [ -z "$(gh pr list --head "$BRANCH" --base "$BASE" --state open --json number --jq '.[].number')" ]; then
+            gh pr create --head "$BRANCH" --base "$BASE" --title "$title" --body "$body"
+          else
+            gh pr edit "$BRANCH" --title "$title" --body "$body"
+          fi
+
+          # Needs "Allow auto-merge" in the repository settings; the PR stays open otherwise.
+          gh pr merge "$BRANCH" --auto --merge --delete-branch \
+            || echo "::warning::Could not enable auto-merge; merge the PR by hand."

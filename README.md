@@ -26,7 +26,7 @@ Delete `NuGet.config` to restore from nuget.org again.
 - `src/ExampleMod.csproj` uses the SDK as its project SDK:
   `<Project Sdk="SlavRim.ModSdk">`.
 - `versions.json` defines the supported game versions.
-- `Generated/` contains files produced by `rim-mod-tool sync-versions`.
+- `Generated/` contains files produced by `rim-mod-tool sync`.
 
 The SDK finds the mod root by walking up to `versions.json`, so no
 `Directory.Build.props` or manual import is required.
@@ -92,22 +92,28 @@ rather than a `Managed` subfolder.
 ```powershell
 dotnet tool run rim-mod-tool dev --version 1.7                 # build, deploy, launch, tail Player.log
 dotnet tool run rim-mod-tool dev --version 1.7 --no-launch --no-tail
-dotnet tool run rim-mod-tool build                             # build every supported version (Debug)
-dotnet tool run rim-mod-tool build --release                   # build every supported version (Release)
-dotnet tool run rim-mod-tool verify                            # build all versions and validate output
+dotnet tool run rim-mod-tool build                             # build and deploy every supported version (Debug)
+dotnet tool run rim-mod-tool build -c Release                  # build and deploy every supported version (Release)
+dotnet tool run rim-mod-tool verify                            # build all versions (Release) and validate output
 dotnet tool run rim-mod-tool verify --version 1.7 --no-build
 dotnet tool run rim-mod-tool update                            # update SDK/tool pins to latest NuGet versions
 ```
 
-`dev` builds and deploys the selected version's `_DEBUG` configuration by default;
-pass `--release` for a release build. It works on Windows, macOS, and Linux, and
-automatically uses local game assemblies where supported. For 1.7, the game root is
-used as the local assemblies directory. Use `--nuget-refs` to force NuGet reference
-assemblies instead.
+`build` and `dev` build the `_DEBUG` configuration by default and `verify` builds
+Release; pass `-c Release` or `-c Debug` to choose. `dev` works on Windows, macOS, and
+Linux.
 
-`build` uses NuGet reference assemblies by default so it works without an installed
-game. Pass `--local-refs` to compile against the installed game. Reference assemblies
-contain no method bodies; local game assemblies do.
+Every build deploys to the game's `Mods` folder when a game install is known for that
+version (see below), including builds started from an IDE. Pass `--no-deploy`, or set
+`<Deploy>false</Deploy>`, to skip it. Without an install, deploying is skipped silently.
+
+Builds compile against the installed game's assemblies when its install is known, its
+`Version.txt` matches, and `versions.json` allows local references for the version
+(`localRefsSupported`); otherwise against the `Krafs.Rimworld.Ref` NuGet package, so a
+build works without the game. `--refs Local` or `--refs NuGet` forces one (MSBuild:
+`-p:UseLocalGameAssemblies=true|false`). Reference assemblies contain no method bodies;
+local game assemblies do. For 1.7, the game root is the local assemblies directory.
+`publish` and `package --build` always use NuGet references, for reproducible releases.
 
 The examples use `dotnet tool run rim-mod-tool` for the pinned local tool. If you
 install the tool globally, use `rim-mod-tool` directly.
@@ -127,54 +133,30 @@ Or copy `LocalPaths.props.example` to `LocalPaths.props` and edit it manually:
 
 ```xml
 <Project>
-	<ItemGroup>
-		<RimWorldInstall Include="1.6">
-			<Path>D:\Steam\steamapps\common\RimWorld 1.6\</Path>
-		</RimWorldInstall>
-		<RimWorldInstall Include="1.7">
-			<Path>D:\Steam\steamapps\common\RimWorld\</Path>
-		</RimWorldInstall>
-	</ItemGroup>
-
-	<Choose>
-		<When Condition="'$(GameVersion)' == '1.6'">
-			<PropertyGroup>
-				<RimWorldDir>D:\Steam\steamapps\common\RimWorld 1.6\</RimWorldDir>
-				<GameDir>D:\Steam\steamapps\common\RimWorld 1.6\</GameDir>
-			</PropertyGroup>
-		</When>
-		<When Condition="'$(GameVersion)' == '1.7'">
-			<PropertyGroup>
-				<RimWorldDir>D:\Steam\steamapps\common\RimWorld\</RimWorldDir>
-				<GameDir>D:\Steam\steamapps\common\RimWorld\</GameDir>
-			</PropertyGroup>
-		</When>
-	</Choose>
+	<PropertyGroup>
+		<GameDir Condition="'$(GameVersion)' == '1.6'">D:\Steam\steamapps\common\RimWorld 1.6\</GameDir>
+		<GameDir Condition="'$(GameVersion)' == '1.7'">D:\Steam\steamapps\common\RimWorld\</GameDir>
+	</PropertyGroup>
 </Project>
 ```
 
-- `RimWorldInstall` items are used by the CLI for `dev`, setup, and launch.
-- The `Choose` blocks set `RimWorldDir`/`GameDir` for the active `GameVersion` and are
-  used by the SDK build.
-- Keep both sections in sync.
-- Directories must end with a path separator.
-- `RimWorldDir` is the game install used for local references.
-- `GameDir` is used for deployment and defaults to `RimWorldDir` when omitted.
+- `GameDir` is the game install for the version being built: builds deploy to its
+  `Mods` folder and, where allowed, compile against its assemblies. The SDK and the CLI
+  (`dev`, `setup`, launch profiles) read the same entries.
 - For 1.7+, point at the game root (the folder containing `RimWorld.exe` and
   `Assembly-CSharp.dll`); the managed subdirectory is empty.
-- The generated `Choose` blocks set `UseLocalGameAssemblies=true`, so IDE builds use
-  local game assemblies. `rim-mod-tool build` still defaults to NuGet; use
-  `--local-refs` to force local references.
+- `RimWorldDir` from SDK versions before 0.3 is no longer read; the build warns when it
+  is set. Rename it to `GameDir`, or regenerate the file with `setup --force`.
 
-Paths are resolved in this order:
+`GameDir` is resolved in this order:
 
-1. MSBuild global properties (`-p:RimWorldDir=...`, `-p:GameDir=...`)
-2. `LocalPaths.props` (`RimWorldInstall` items plus per-version `Choose` blocks)
-3. Environment variables (`RIMWORLD_DIR`, `GAME_DIR`)
-4. Steam auto-detection in the SDK
+1. MSBuild global property (`-p:GameDir=...`); `dev` passes the install it launches
+2. `LocalPaths.props`
+3. Environment variable `GAME_DIR`
+4. Steam auto-detection in the SDK (only an install whose `Version.txt` matches)
 
-Deployment refuses to copy a build into a game directory whose `Version.txt` does
-not match the selected game version.
+Deploying, and compiling against local assemblies, refuse a game directory whose
+`Version.txt` does not match the selected game version.
 
 `dotnet tool run rim-mod-tool setup` writes both `LocalPaths.props` and
 `src/Properties/launchSettings.json` (git-ignored), with profiles that run
@@ -225,19 +207,20 @@ The same values are embedded as `AssemblyMetadataAttribute`s and read by
 
 `defaultVersion` selects the target when building the project without `-c`.
 
-`rim-mod-tool sync-versions` generates:
+`rim-mod-tool sync` generates (the build fails when they are out of date):
 
 - `Generated/Versions.g.props`
 - `Generated/VersionSelection.g.props`
 - `ExampleMod.slnx` configurations
 - `Assets/LoadFolders.xml`
-- `Assets/About/About.xml` `supportedVersions`
+- `Assets/About/About.xml` `supportedVersions`, and `packageId` from the project's
+  `<PackageId>` (left alone when the project sets none)
 - the table above
 
 Do not edit generated files by hand. Run:
 
 ```powershell
-dotnet tool run rim-mod-tool sync-versions
+dotnet tool run rim-mod-tool sync
 ```
 
 To remove a version, delete its entry and run the same command.
@@ -254,8 +237,9 @@ Options:
 
 - `--experimental` — allow CI to fail this version.
 - `--make-default` — make it the target of the default `_DEBUG` build.
-- `--target-framework`, `--executable`, `--managed-subdir`, `--local-refs` — legacy
+- `--target-framework`, `--executable`, `--managed-subdir` — legacy
   `Managed`-based versions.
+- `--local-refs-supported` — allow compiling this version against a local game install.
 
 Then add `Assets/1.8/` only if that version needs its own XML:
 
@@ -285,10 +269,18 @@ Available symbols: `RW_1_3` … `RW_1_7`, and `RW_1_3_OR_GREATER` … `RW_1_7_OR
 `.github/workflows/build.yml` is the example standalone pipeline:
 
 - restores the pinned `rim-mod-tool`
-- checks generated files with `sync-versions --check`
-- builds and verifies all versions with `verify --release`
-- packages the universal mod zip
+- checks generated files with `sync --check`
+- builds and verifies all versions in Release with `verify`
+- packages the universal mod zip as `<ModName>.zip`, with `ModName` read from the project,
+  so the workflow needs no changes when the mod is renamed or copied
 - creates a GitHub release for `v*` tags
+
+`.github/workflows/sdk-update.yml` keeps this repository on the latest SDK: when
+SlavRim/ModSdk publishes a version (or weekly, or by hand), it pins the new `SlavRim.ModSdk`
+and `SlavRim.ModTool`, regenerates files with `sync`, verifies, and opens an auto-merging PR.
+Changes prepared for an unreleased SDK version go on a `sdk/<version>` branch and are merged
+together with the pin bump. A copy of this repository that should not follow the SDK
+automatically can delete the workflow; `rim-mod-tool update` does the same by hand.
 
 ## Repository files
 

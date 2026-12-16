@@ -30,15 +30,15 @@ The command examples below use `rim-mod-tool`; with the local tool, prefix them 
 
 ```powershell
 rim-mod-tool setup                       # detect RimWorld and write local paths/profiles
-rim-mod-tool sync-versions               # regenerate version-derived files
-rim-mod-tool build                       # build every supported version, debug configs
-rim-mod-tool build --release             # build every supported version, release configs
+rim-mod-tool sync                        # regenerate version-derived files
+rim-mod-tool build                       # build and deploy every supported version, debug configs
+rim-mod-tool build -c Release            # build and deploy every supported version, release configs
 rim-mod-tool build --version 1.7         # build one game version
 rim-mod-tool dev --version 1.7           # build, deploy, launch, tail Player.log
-rim-mod-tool verify                      # build all versions and validate the output
+rim-mod-tool verify                      # build all versions (Release) and validate the output
 rim-mod-tool verify --version 1.7 --no-build
-rim-mod-tool verify --release
-rim-mod-tool package                     # package built versions into a universal zip
+rim-mod-tool verify -c Debug             # validate the debug build instead
+rim-mod-tool package --build             # build Release and package a universal zip
 rim-mod-tool update                      # update SDK/tool pins to latest NuGet versions
 rim-mod-tool update --check              # fail when pins are out of date
 ```
@@ -58,7 +58,7 @@ dotnet build ExampleMod.slnx -c 1.7_DEBUG
 Edit `versions.json`, then run:
 
 ```powershell
-rim-mod-tool sync-versions
+rim-mod-tool sync
 ```
 
 The tool regenerates:
@@ -66,12 +66,12 @@ The tool regenerates:
 - `Generated/Versions.g.props`
 - `Generated/VersionSelection.g.props`
 - `Assets/LoadFolders.xml`
-- `Assets/About/About.xml` `supportedVersions`
+- `Assets/About/About.xml` `supportedVersions`, and `packageId` from `<PackageId>` in `src/ExampleMod.csproj`
 - `ExampleMod.slnx` configurations
 - the version table in `README.md`
 
 Do not edit generated files by hand. Remove a version by deleting its
-`versions.json` entry and running `sync-versions`.
+`versions.json` entry and running `sync`.
 
 Add a version with:
 

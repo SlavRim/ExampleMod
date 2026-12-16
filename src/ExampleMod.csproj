@@ -3,6 +3,7 @@
 	<PropertyGroup>
 		<ModName>ExampleMod</ModName>
 		<RootNamespace>ExampleMod</RootNamespace>
+		<PackageId>Sl4vP0weR.ExampleMod</PackageId>
 	</PropertyGroup>
 
 </Project>
