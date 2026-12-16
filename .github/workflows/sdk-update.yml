@@ -1,15 +1,22 @@
 name: sdk-update
 
-# Moves the SlavRim.ModSdk / SlavRim.ModTool pins to a newly published version, regenerates the
-# files the new tool produces, verifies the build, and opens a PR (auto-merged once CI passes).
+# Keeps a mod on the latest SlavRim.ModSdk / SlavRim.ModTool. It has two jobs, and each
+# repository runs exactly one of them:
 #
-# Triggered by the ModSdk release workflow right after it publishes, by hand, or weekly as a
-# backstop. Changes a release needs beyond the pins (prepared and tested against the new SDK
-# before it was published) go on a branch named sdk/<version>, e.g. sdk/0.4.0: this workflow
-# then commits onto that branch and proposes it, so they land together with the pin bump.
+# report  — every mod made from this template. Weekly (or by hand) it checks NuGet for a newer
+#           SDK/tool than the pins and keeps one "SDK update available" issue open while there is
+#           one, closing it once the pins are current. Needs no secrets; never fails the run
+#           because of an available update. To update: rim-mod-tool update, then sync and verify.
 #
-# Needs the same GitHub App as ModSdk (vars.SDK_BOT_APP_ID, secrets.SDK_BOT_PRIVATE_KEY): a PR
-# pushed with GITHUB_TOKEN would not start the build workflow, so it could never pass its checks.
+# update  — SlavRim/ExampleMod only. Moves the pins to a newly published version, regenerates
+#           the files the new tool produces, verifies the build, opens a PR, and merges it
+#           as a ruleset bypass actor once the PR's CI passes. Triggered by the ModSdk release workflow right after it publishes, by
+#           hand, or weekly as a backstop. Changes a release needs beyond the pins (prepared and
+#           tested against the new SDK before it was published) go on a branch named
+#           sdk/<version>, e.g. sdk/0.4.0: this job then commits onto that branch and proposes it,
+#           so they land together with the pin bump. It needs a GitHub App shared with ModSdk
+#           (vars.SDK_BOT_APP_ID, secrets.SDK_BOT_PRIVATE_KEY): a PR pushed with GITHUB_TOKEN
+#           would not start the build workflow, so it could never pass its checks.
 
 on:
   repository_dispatch:
@@ -30,8 +37,101 @@ permissions:
   contents: read
 
 jobs:
+  report:
+    name: Report SDK updates
+    if: github.repository != 'SlavRim/ExampleMod'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      issues: write
+    env:
+      TITLE: SDK update available
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Restore local tool
+        run: dotnet tool restore
+
+      - name: Check pins
+        id: check
+        run: |
+          set +e
+          output="$(dotnet tool run rim-mod-tool -- update --check 2>&1)"
+          code=$?
+          set -e
+          echo "$output"
+
+          if [ "$code" = 0 ]; then
+            status=current
+          elif grep -q "out of date" <<< "$output"; then
+            status=outdated
+            changes="$(sed -n '/out of date:/,$p' <<< "$output" | grep '^  ' | sed 's/^ *//')"
+            {
+              echo "A newer SlavRim.ModSdk / SlavRim.ModTool is published:"
+              echo
+              sed 's/^/- /' <<< "$changes"
+              echo
+              echo "Update, regenerate, and check the build:"
+              echo
+              echo '```'
+              echo "dotnet tool run rim-mod-tool update"
+              echo "dotnet tool run rim-mod-tool sync"
+              echo "dotnet tool run rim-mod-tool verify"
+              echo '```'
+              echo
+              echo "Release notes: https://github.com/SlavRim/ModSdk/releases"
+              echo
+              echo "_Reported by the sdk-update workflow; it closes this issue once the pins are current._"
+            } > "$RUNNER_TEMP/body.md"
+            {
+              echo "### $TITLE"
+              sed 's/^/- /' <<< "$changes"
+            } >> "$GITHUB_STEP_SUMMARY"
+            while IFS= read -r line; do
+              echo "::warning title=$TITLE::$line"
+            done <<< "$changes"
+          else
+            # A NuGet outage must not turn a weekly report red.
+            echo "::warning::Could not check for SDK updates."
+            status=unknown
+          fi
+          echo "status=$status" >> "$GITHUB_OUTPUT"
+
+      - name: Report
+        if: steps.check.outputs.status != 'unknown'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          STATUS: ${{ steps.check.outputs.status }}
+        run: |
+          # Issues may be disabled; the warnings above still show the update.
+          existing="$(gh issue list --state open --limit 100 --json number,title \
+            --jq "map(select(.title == env.TITLE)) | .[0].number // empty")" || {
+            echo "::warning::Could not list issues; are they enabled?"
+            exit 0
+          }
+
+          if [ "$STATUS" = outdated ]; then
+            if [ -n "$existing" ]; then
+              gh issue edit "$existing" --body-file "$RUNNER_TEMP/body.md"
+            else
+              gh issue create --title "$TITLE" --body-file "$RUNNER_TEMP/body.md" \
+                || echo "::warning::Could not open an issue."
+            fi
+          elif [ -n "$existing" ]; then
+            gh issue close "$existing" --comment "The SDK and tool pins are up to date."
+          fi
+
   update:
     name: Update SDK pins
+    # Only the example repository: copies and forks (even inside the SlavRim org, where the
+    # org-level app variables are visible) run the report job instead.
+    if: github.repository == 'SlavRim/ExampleMod'
     runs-on: ubuntu-latest
     env:
       BASE: main
@@ -85,8 +185,32 @@ jobs:
             echo "name=$UPDATE" >> "$GITHUB_OUTPUT"
           fi
 
+      # Never downgrade (NuGet's latest can trail a pin committed ahead of a release), and skip
+      # the build when main already pins the version and no sdk/<version> branch awaits merging.
+      - name: Compare with current pin
+        id: pin
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+          BRANCH: ${{ steps.branch.outputs.name }}
+        run: |
+          current="$(jq -r '.tools | to_entries[] | select(.key | ascii_downcase == "slavrim.modtool") | .value.version' .config/dotnet-tools.json)"
+          echo "Pinned: ${current:-none}; target: $VERSION"
+          echo "current=$current" >> "$GITHUB_OUTPUT"
+
+          skip=false
+          if [ -n "$current" ] && [ "$current" != "$VERSION" ] \
+             && [ "$(printf '%s\n%s\n' "$current" "$VERSION" | sort -V | tail -n1)" = "$current" ]; then
+            echo "::notice::$BRANCH already pins $current, newer than $VERSION; nothing to do."
+            skip=true
+          elif [ "$current" = "$VERSION" ] && [ "$BRANCH" = "$UPDATE" ]; then
+            echo "::notice::Already on $VERSION; nothing to do."
+            skip=true
+          fi
+          echo "skip=$skip" >> "$GITHUB_OUTPUT"
+
       # A version is pushed to NuGet minutes before restore can see it.
       - name: Wait for NuGet
+        if: steps.pin.outputs.skip != 'true'
         env:
           VERSION: ${{ steps.version.outputs.version }}
         run: |
@@ -110,19 +234,28 @@ jobs:
       # Installs the new tool first, so the steps below use the version being pinned (the pinned
       # one may predate update --package-version or generate different files).
       - name: Pin the new version
+        if: steps.pin.outputs.skip != 'true'
         env:
           VERSION: ${{ steps.version.outputs.version }}
+          CURRENT: ${{ steps.pin.outputs.current }}
         run: |
-          dotnet tool update SlavRim.ModTool --local --version "$VERSION"
+          if [ "$CURRENT" = "$VERSION" ]; then
+            dotnet tool restore
+          else
+            dotnet tool update SlavRim.ModTool --local --version "$VERSION"
+          fi
           dotnet tool run rim-mod-tool -- update --package-version "$VERSION"
 
       - name: Regenerate files
+        if: steps.pin.outputs.skip != 'true'
         run: dotnet tool run rim-mod-tool -- sync
 
       - name: Build and verify all versions
+        if: steps.pin.outputs.skip != 'true'
         run: dotnet tool run rim-mod-tool -- verify
 
       - name: Commit and open PR
+        if: steps.pin.outputs.skip != 'true'
         env:
           GH_TOKEN: ${{ steps.token.outputs.token }}
           APP_SLUG: ${{ steps.token.outputs.app-slug }}
@@ -156,6 +289,20 @@ jobs:
             gh pr edit "$BRANCH" --title "$title" --body "$body"
           fi
 
-          # Needs "Allow auto-merge" in the repository settings; the PR stays open otherwise.
-          gh pr merge "$BRANCH" --auto --merge --delete-branch \
-            || echo "::warning::Could not enable auto-merge; merge the PR by hand."
+          # Merge once the PR's CI passes. A ruleset bypass applies only when the bypass actor
+          # merges, never to auto-merge (which waits for approvals the bot cannot give itself),
+          # so the app merges directly: --admin makes gh send the merge as the bypass actor.
+          for attempt in $(seq 1 30); do
+            count="$(gh pr checks "$BRANCH" --json name --jq length 2> /dev/null || echo 0)"
+            [ "$count" -gt 0 ] && break
+            echo "Waiting for the PR checks to start (attempt $attempt)."
+            sleep 10
+          done
+
+          if ! gh pr checks "$BRANCH" --watch --fail-fast --interval 30; then
+            echo "::error::The PR checks failed; the PR stays open."
+            exit 1
+          fi
+
+          gh pr merge "$BRANCH" --merge --delete-branch --admin \
+            || echo "::warning::Could not merge; is the app a bypass actor of the ruleset? Merge the PR by hand."

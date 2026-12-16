@@ -6,6 +6,8 @@ multi-version configuration, local path setup, deployment, and verification.
 
 This folder is self-contained. It does not reference the SDK source tree, so you can
 copy it out of this repository and use it as the starting point for your own mod.
+Keep `.github/workflows/`: `build.yml` builds and releases your mod, and `sdk-update.yml`
+tells you when a newer SDK is out (see [CI](#ci)).
 
 ## Package pins
 
@@ -275,18 +277,31 @@ Available symbols: `RW_1_3` … `RW_1_7`, and `RW_1_3_OR_GREATER` … `RW_1_7_OR
   so the workflow needs no changes when the mod is renamed or copied
 - creates a GitHub release for `v*` tags
 
-`.github/workflows/sdk-update.yml` keeps this repository on the latest SDK: when
-SlavRim/ModSdk publishes a version (or weekly, or by hand), it pins the new `SlavRim.ModSdk`
-and `SlavRim.ModTool`, regenerates files with `sync`, verifies, and opens an auto-merging PR.
-Changes prepared for an unreleased SDK version go on a `sdk/<version>` branch and are merged
-together with the pin bump. A copy of this repository that should not follow the SDK
-automatically can delete the workflow; `rim-mod-tool update` does the same by hand.
+`.github/workflows/sdk-update.yml` watches for new SDK versions. In your mod it runs weekly
+(or by hand from the Actions tab) and needs no secrets:
+
+- when NuGet has a newer `SlavRim.ModSdk` / `SlavRim.ModTool` than the pins, it opens an
+  "SDK update available" issue listing the new versions, or updates the open one
+- once the pins are current, it closes that issue
+- an available update shows as a warning, never as a failed run
+
+To update:
+
+```powershell
+dotnet tool run rim-mod-tool update
+dotnet tool run rim-mod-tool sync
+dotnet tool run rim-mod-tool verify
+```
+
+In `SlavRim/ExampleMod` itself, the workflow runs a different job: it does the update and
+opens a PR, merged once its CI passes, whenever SlavRim/ModSdk publishes a version.
 
 ## Repository files
 
 - `global.json` — .NET SDK and MSBuild SDK package pins.
 - `.config/dotnet-tools.json` — pinned `rim-mod-tool` CLI.
 - `.github/workflows/build.yml` — CI build, verify, package, and release pipeline.
+- `.github/workflows/sdk-update.yml` — weekly report of newer SDK versions (updates this example itself).
 - `ExampleMod.slnx` — solution with one configuration per game version.
 - `src/` — C# mod project.
 - `Assets/` — `About`, translations, and `LoadFolders.xml`.
