@@ -10,6 +10,9 @@ name: sdk-update
 #
 # Needs the same GitHub App as ModSdk (vars.SDK_BOT_APP_ID, secrets.SDK_BOT_PRIVATE_KEY): a PR
 # pushed with GITHUB_TOKEN would not start the build workflow, so it could never pass its checks.
+#
+# TEMPLATE USERS: this workflow maintains SlavRim/ExampleMod itself. Delete it from your copy.
+# If you keep it, it does nothing: outside SlavRim/ExampleMod the job is skipped, not failed.
 
 on:
   repository_dispatch:
@@ -32,6 +35,9 @@ permissions:
 jobs:
   update:
     name: Update SDK pins
+    # Skipped (never failed) in copies and forks of this template, even inside the SlavRim org,
+    # where the org-level app variables would be visible.
+    if: github.repository == 'SlavRim/ExampleMod'
     runs-on: ubuntu-latest
     env:
       BASE: main
@@ -85,8 +91,32 @@ jobs:
             echo "name=$UPDATE" >> "$GITHUB_OUTPUT"
           fi
 
+      # Never downgrade (NuGet's latest can trail a pin committed ahead of a release), and skip
+      # the build when main already pins the version and no sdk/<version> branch awaits merging.
+      - name: Compare with current pin
+        id: pin
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+          BRANCH: ${{ steps.branch.outputs.name }}
+        run: |
+          current="$(jq -r '.tools | to_entries[] | select(.key | ascii_downcase == "slavrim.modtool") | .value.version' .config/dotnet-tools.json)"
+          echo "Pinned: ${current:-none}; target: $VERSION"
+          echo "current=$current" >> "$GITHUB_OUTPUT"
+
+          skip=false
+          if [ -n "$current" ] && [ "$current" != "$VERSION" ] \
+             && [ "$(printf '%s\n%s\n' "$current" "$VERSION" | sort -V | tail -n1)" = "$current" ]; then
+            echo "::notice::$BRANCH already pins $current, newer than $VERSION; nothing to do."
+            skip=true
+          elif [ "$current" = "$VERSION" ] && [ "$BRANCH" = "$UPDATE" ]; then
+            echo "::notice::Already on $VERSION; nothing to do."
+            skip=true
+          fi
+          echo "skip=$skip" >> "$GITHUB_OUTPUT"
+
       # A version is pushed to NuGet minutes before restore can see it.
       - name: Wait for NuGet
+        if: steps.pin.outputs.skip != 'true'
         env:
           VERSION: ${{ steps.version.outputs.version }}
         run: |
@@ -110,19 +140,28 @@ jobs:
       # Installs the new tool first, so the steps below use the version being pinned (the pinned
       # one may predate update --package-version or generate different files).
       - name: Pin the new version
+        if: steps.pin.outputs.skip != 'true'
         env:
           VERSION: ${{ steps.version.outputs.version }}
+          CURRENT: ${{ steps.pin.outputs.current }}
         run: |
-          dotnet tool update SlavRim.ModTool --local --version "$VERSION"
+          if [ "$CURRENT" = "$VERSION" ]; then
+            dotnet tool restore
+          else
+            dotnet tool update SlavRim.ModTool --local --version "$VERSION"
+          fi
           dotnet tool run rim-mod-tool -- update --package-version "$VERSION"
 
       - name: Regenerate files
+        if: steps.pin.outputs.skip != 'true'
         run: dotnet tool run rim-mod-tool -- sync
 
       - name: Build and verify all versions
+        if: steps.pin.outputs.skip != 'true'
         run: dotnet tool run rim-mod-tool -- verify
 
       - name: Commit and open PR
+        if: steps.pin.outputs.skip != 'true'
         env:
           GH_TOKEN: ${{ steps.token.outputs.token }}
           APP_SLUG: ${{ steps.token.outputs.app-slug }}

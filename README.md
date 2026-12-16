@@ -6,6 +6,9 @@ multi-version configuration, local path setup, deployment, and verification.
 
 This folder is self-contained. It does not reference the SDK source tree, so you can
 copy it out of this repository and use it as the starting point for your own mod.
+Its `.github/workflows/sdk-update.yml` only maintains this example repository:
+`rim-mod-tool setup` deletes it in your copy (or delete it yourself; left in place, it is
+skipped and does nothing). Keep `.github/workflows/build.yml`.
 
 ## Package pins
 
@@ -279,14 +282,15 @@ Available symbols: `RW_1_3` … `RW_1_7`, and `RW_1_3_OR_GREATER` … `RW_1_7_OR
 SlavRim/ModSdk publishes a version (or weekly, or by hand), it pins the new `SlavRim.ModSdk`
 and `SlavRim.ModTool`, regenerates files with `sync`, verifies, and opens an auto-merging PR.
 Changes prepared for an unreleased SDK version go on a `sdk/<version>` branch and are merged
-together with the pin bump. A copy of this repository that should not follow the SDK
-automatically can delete the workflow; `rim-mod-tool update` does the same by hand.
+together with the pin bump. It needs a GitHub App that only this repository has, so it is
+skipped in copies; delete it from yours and run `rim-mod-tool update` to move to a new SDK.
 
 ## Repository files
 
 - `global.json` — .NET SDK and MSBuild SDK package pins.
 - `.config/dotnet-tools.json` — pinned `rim-mod-tool` CLI.
 - `.github/workflows/build.yml` — CI build, verify, package, and release pipeline.
+- `.github/workflows/sdk-update.yml` — keeps this example on the latest SDK; `setup` deletes it in copies.
 - `ExampleMod.slnx` — solution with one configuration per game version.
 - `src/` — C# mod project.
 - `Assets/` — `About`, translations, and `LoadFolders.xml`.
