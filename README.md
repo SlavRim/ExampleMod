@@ -277,15 +277,33 @@ Available symbols: `RW_1_3` … `RW_1_7`, and `RW_1_3_OR_GREATER` … `RW_1_7_OR
   so the workflow needs no changes when the mod is renamed or copied
 - creates a GitHub release for `v*` tags
 
-`.github/workflows/sdk-update.yml` watches for new SDK versions. In your mod it runs weekly
-(or by hand from the Actions tab) and needs no secrets:
+`.github/workflows/sdk-update.yml` keeps the mod on the latest SDK. It is opt-in, through the
+Actions variable `SDK_UPDATE_CHECK`, set in the repository or once for a whole organization
+(a repository value overrides the organization's):
 
-- when NuGet has a newer `SlavRim.ModSdk` / `SlavRim.ModTool` than the pins, it opens an
-  "SDK update available" issue listing the new versions, or updates the open one
-- once the pins are current, it closes that issue
-- an available update shows as a warning, never as a failed run
+| `SDK_UPDATE_CHECK` | What happens |
+|---|---|
+| unset | Nothing on a schedule. *Actions → sdk-update → Run workflow* lists newer `SlavRim.ModSdk` / `SlavRim.ModTool` versions in the run summary. |
+| `issue` | Weekly, one "SDK update available" issue stays open while a newer version exists and closes once the pins are current. Close it by hand to skip that version until a newer one is out. No secrets needed. |
+| `pr` | Weekly, by hand, and right after each SDK release: pins the new version, runs `sync` and `verify`, and opens an "Update SDK to X" PR. |
+| `merge` | As `pr`, then merges the PR once its CI passes. |
 
-To update:
+`pr` and `merge` work best with a GitHub App: put its id in the Actions variable
+`SDK_BOT_APP_ID` and its private key in the secret `SDK_BOT_PRIVATE_KEY`, and install it on
+the repository with Contents and Pull requests read/write. In the SlavRim organization this
+is already set up; install the app on a mod's repository and each SDK release reaches it
+within minutes. Without an app, the workflow uses `GITHUB_TOKEN`: enable *Allow GitHub
+Actions to create and approve pull requests*, and note that GitHub starts no CI on such a PR
+(close and reopen it to run CI), so `merge` leaves it open. If a ruleset requires approvals,
+add the app as a bypass actor so `merge` can merge without one.
+
+Changes an SDK release needs beyond the pins can be prepared on a branch named
+`sdk/<version>`, e.g. `sdk/0.4.0`; the update PR then comes from that branch, so they merge
+together with the pin bump.
+
+This repository uses `merge`.
+
+To update by hand:
 
 ```powershell
 dotnet tool run rim-mod-tool update
@@ -301,7 +319,7 @@ opens a PR, merged once its CI passes, whenever SlavRim/ModSdk publishes a versi
 - `global.json` — .NET SDK and MSBuild SDK package pins.
 - `.config/dotnet-tools.json` — pinned `rim-mod-tool` CLI.
 - `.github/workflows/build.yml` — CI build, verify, package, and release pipeline.
-- `.github/workflows/sdk-update.yml` — weekly report of newer SDK versions (updates this example itself).
+- `.github/workflows/sdk-update.yml` — opt-in SDK update checks, issues, or PRs (`SDK_UPDATE_CHECK`).
 - `ExampleMod.slnx` — solution with one configuration per game version.
 - `src/` — C# mod project.
 - `Assets/` — `About`, translations, and `LoadFolders.xml`.
