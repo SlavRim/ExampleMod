@@ -67,6 +67,7 @@ The tool regenerates:
 - `Generated/VersionSelection.g.props`
 - `Assets/LoadFolders.xml`
 - `Assets/About/About.xml` `supportedVersions`, and `packageId` from `<PackageId>` in `src/ExampleMod.csproj`
+- `Assets/About/About.xml` `description`, from the `DESCRIPTION` section of `README.md` (edit the README, not `About.xml`)
 - `ExampleMod.slnx` configurations
 - the version table in `README.md`
 

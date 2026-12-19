@@ -12,7 +12,9 @@ name: sdk-update
 #   pr       update job: pins the new version, regenerates files, verifies the build, and opens
 #            an "Update SDK to X" PR. Runs weekly, by hand, and right after a release when the
 #            ModSdk release workflow notifies the repository.
-#   merge    as pr, then merges the PR once its CI passes.
+#   merge    as pr, then merges the PR once its CI passes: squashed (or rebased, if squash
+#            merges are disabled) into one commit, or with a merge commit for an sdk/<version>
+#            branch (see below).
 #
 # The update job works best with a GitHub App (vars.SDK_BOT_APP_ID, secrets.SDK_BOT_PRIVATE_KEY)
 # installed on the repository with Contents and Pull requests read/write; the ModSdk release
@@ -24,7 +26,8 @@ name: sdk-update
 #
 # Changes a release needs beyond the pins (prepared and tested against the new SDK before it
 # was published) go on a branch named sdk/<version>, e.g. sdk/0.4.0: the update job then
-# commits onto that branch and proposes it, so they land together with the pin bump.
+# commits onto that branch and proposes it, so they land together with the pin bump. Merge
+# mode merges such a branch with a merge commit, so its commits stay reachable from main.
 
 on:
   repository_dispatch:
@@ -397,5 +400,29 @@ jobs:
             exit 1
           fi
 
-          gh pr merge "$BRANCH" --merge --delete-branch --admin \
-            || echo "::warning::Could not merge; is the app a bypass actor of the ruleset? Merge the PR by hand."
+          # The bot's own branch holds one generated commit: squash it (or rebase, if the
+          # repository disallows squash merges) to keep the default branch's history linear.
+          # An sdk/<version> branch keeps a merge commit, because ModSdk's submodule pointed
+          # at a commit on it, and squashing or rebasing would leave that commit off main.
+          if [ "$BRANCH" = "$UPDATE" ]; then
+            methods="--squash --rebase"
+          else
+            methods="--merge"
+          fi
+          merged=false
+          for method in $methods; do
+            if gh pr merge "$BRANCH" "$method" --admin; then
+              merged=true
+              break
+            fi
+            echo "::warning::Could not merge with $method."
+          done
+          if [ "$merged" != true ]; then
+            echo "::warning::Could not merge; is the app a bypass actor of the ruleset, and is the merge method allowed? Merge the PR by hand."
+            exit 0
+          fi
+
+          # Delete the merged branch (an sdk/<version> one too: the merge commit keeps its
+          # commits on main). Done separately so a failed delete is not taken for a failed merge.
+          gh api -X DELETE "repos/$GITHUB_REPOSITORY/git/refs/heads/$BRANCH" > /dev/null \
+            || echo "::warning::Merged, but could not delete the branch $BRANCH; delete it by hand."

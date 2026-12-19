@@ -9,6 +9,40 @@ copy it out of this repository and use it as the starting point for your own mod
 Keep `.github/workflows/`: `build.yml` builds and releases your mod, and `sdk-update.yml`
 tells you when a newer SDK is out (see [CI](#ci)).
 
+## Description
+
+The part of this section between the `DESCRIPTION` markers is the mod's description.
+`rim-mod-tool sync` writes it to `Assets/About/About.xml` for the in-game mod list, and
+`rim-mod-tool publish` uploads it to the Steam Workshop converted to BBCode. Edit it here,
+not in `About.xml`. See
+[Workshop description from the README](https://github.com/SlavRim/ModSdk/blob/main/docs/usage/workshop-description.md)
+for what Markdown is supported.
+
+<!-- DESCRIPTION:START -->
+**ExampleMod** is the template mod for the [SlavRim Mod SDK](https://github.com/SlavRim/ModSdk).
+It adds no gameplay. On startup it logs *Hello, world!* and the build that was loaded
+(game version, target framework, configuration, and commit), so you can see which
+assembly RimWorld picked.
+
+### What the SDK does for it
+
+- **One project for every game version**: RimWorld 1.3 to 1.7 are built from the same
+  `src/` folder, each against its own reference assemblies and .NET target.
+  - Version-specific code uses symbols such as `RW_1_7` and `RW_1_6_OR_GREATER`.
+  - `LoadFolders.xml` makes the game load the right assembly.
+- **Generated metadata**: `rim-mod-tool sync` keeps `LoadFolders.xml`, the supported
+  versions, the packageId, and this description up to date.
+- **Build, deploy, launch**: every build is copied into the game's Mods folder, and
+  `rim-mod-tool dev` also starts the game and streams its log.
+- **Release pipeline**: CI builds and verifies every version and packages a zip, and
+  `rim-mod-tool publish` uploads the mod to the Steam Workshop.
+
+### Links
+
+- [Source code](https://github.com/SlavRim/ExampleMod)
+- [SDK documentation](https://github.com/SlavRim/ModSdk/tree/main/docs)
+<!-- DESCRIPTION:END -->
+
 ## Package pins
 
 - `global.json` and `src/ExampleMod.csproj` pin `SlavRim.ModSdk`.
@@ -217,6 +251,7 @@ The same values are embedded as `AssemblyMetadataAttribute`s and read by
 - `Assets/LoadFolders.xml`
 - `Assets/About/About.xml` `supportedVersions`, and `packageId` from the project's
   `<PackageId>` (left alone when the project sets none)
+- `Assets/About/About.xml` `description`, from the [Description](#description) section
 - the table above
 
 Do not edit generated files by hand. Run:
@@ -286,7 +321,7 @@ Actions variable `SDK_UPDATE_CHECK`, set in the repository or once for a whole o
 | unset | Nothing on a schedule. *Actions → sdk-update → Run workflow* lists newer `SlavRim.ModSdk` / `SlavRim.ModTool` versions in the run summary. |
 | `issue` | Weekly, one "SDK update available" issue stays open while a newer version exists and closes once the pins are current. Close it by hand to skip that version until a newer one is out. No secrets needed. |
 | `pr` | Weekly, by hand, and right after each SDK release: pins the new version, runs `sync` and `verify`, and opens an "Update SDK to X" PR. |
-| `merge` | As `pr`, then merges the PR once its CI passes. |
+| `merge` | As `pr`, then merges the PR once its CI passes, squashed into one commit (rebased if the repository disallows squash merges). |
 
 `pr` and `merge` work best with a GitHub App: put its id in the Actions variable
 `SDK_BOT_APP_ID` and its private key in the secret `SDK_BOT_PRIVATE_KEY`, and install it on
@@ -299,7 +334,8 @@ add the app as a bypass actor so `merge` can merge without one.
 
 Changes an SDK release needs beyond the pins can be prepared on a branch named
 `sdk/<version>`, e.g. `sdk/0.4.0`; the update PR then comes from that branch, so they merge
-together with the pin bump.
+together with the pin bump. `merge` merges such a branch with a merge commit instead of
+squashing it, so its commits stay on the default branch.
 
 This repository uses `merge`.
 
