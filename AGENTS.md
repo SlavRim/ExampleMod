@@ -107,6 +107,14 @@ Use generated symbols, not configuration names:
 Available: `RW_1_3` … `RW_1_7`, `RW_1_3_OR_GREATER` … `RW_1_7_OR_GREATER`,
 and `DEBUG` for `_DEBUG` configurations.
 
+## Translations
+
+Keyed strings live in `Assets/Languages/<Language>/Keyed/*.xml`; English is the reference.
+When you add, rename, or remove a key, make the same change in every language folder under
+`Assets/Languages/` (and any version-specific `Assets/<version>/Languages/`), translating the
+text rather than copying the English. `rim-mod-tool verify` warns when a language's keys
+differ from English; resolve those warnings before considering a change complete.
+
 ## Notes
 
 - Requires .NET SDK 10.
