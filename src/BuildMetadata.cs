@@ -7,13 +7,15 @@ namespace ExampleMod;
 public static class BuildMetadata
 {
     public static string ModName => Get(nameof(ModName));
+    /// <summary>The mod version, from the nearest vX.Y.Z git tag (for example 1.2.0, or 1.2.1-dev.3 after it).</summary>
+    public static string Version => Get(nameof(Version));
     public static string GameVersion => Get(nameof(GameVersion));
     public static string TargetFramework => Get(nameof(TargetFramework));
     public static string Configuration => Get(nameof(Configuration));
     public static string Commit => Get(nameof(Commit));
 
     public static string Summary =>
-        $"target {GameVersion} ({TargetFramework}), {Configuration}, commit {Commit}";
+        $"{Version}, target {GameVersion} ({TargetFramework}), {Configuration}, commit {Commit}";
 
     private static string Get(string key)
     {

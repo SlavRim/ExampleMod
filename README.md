@@ -217,17 +217,24 @@ ExampleMod/build/ExampleMod/
 ```
 
 `LoadFolders.xml` selects the matching version folder at runtime. Each version
-folder also contains `build-info.json` with the game version, target framework,
-configuration, git commit, and UTC build time.
+folder also contains `build-info.json` with the mod version, game version, target
+framework, configuration, git commit, and UTC build time.
+
+The mod version is not written anywhere in the project: it comes from the nearest `vX.Y.Z`
+git tag (`1.2.0` on the tagged commit, `1.2.1-dev.3` three commits later, `0.0.0-dev`
+without tags). Tag a commit to release it; `rim-mod-tool publish` refuses untagged builds
+unless `--force` is passed. See
+[Mod version](https://github.com/SlavRim/ModSdk/blob/main/docs/usage/build-and-deploy.md#mod-version).
 
 At startup the mod logs:
 
 ```
-[ExampleMod] target 1.7 (net10.0), 1.7_DEBUG, commit 846d66f
+[ExampleMod] 1.2.1-dev.3, target 1.7 (net10.0), 1.7_DEBUG, commit 846d66f
 ```
 
 The same values are embedded as `AssemblyMetadataAttribute`s and read by
-`src/Core/BuildMetadata.cs`.
+`src/BuildMetadata.cs`. `rim-mod-tool setup` adds this file to a mod it switches to
+the SDK.
 
 ## Version definitions
 
@@ -321,7 +328,7 @@ Actions variable `SDK_UPDATE_CHECK`, set in the repository or once for a whole o
 | unset | Nothing on a schedule. *Actions → sdk-update → Run workflow* lists newer `SlavRim.ModSdk` / `SlavRim.ModTool` versions in the run summary. |
 | `issue` | Weekly, one "SDK update available" issue stays open while a newer version exists and closes once the pins are current. Close it by hand to skip that version until a newer one is out. No secrets needed. |
 | `pr` | Weekly, by hand, and right after each SDK release: pins the new version, runs `sync` and `verify`, and opens an "Update SDK to X" PR. |
-| `merge` | As `pr`, then merges the PR once its CI passes, squashed into one commit (rebased if the repository disallows squash merges). |
+| `merge` | As `pr`, then lands the PR as one commit once its CI passes. If the default branch's last commit is an earlier SDK update, that commit is replaced instead, so back-to-back updates don't leave a trail of commits. |
 
 `pr` and `merge` work best with a GitHub App: put its id in the Actions variable
 `SDK_BOT_APP_ID` and its private key in the secret `SDK_BOT_PRIVATE_KEY`, and install it on
@@ -330,7 +337,10 @@ is already set up; install the app on a mod's repository and each SDK release re
 within minutes. Without an app, the workflow uses `GITHUB_TOKEN`: enable *Allow GitHub
 Actions to create and approve pull requests*, and note that GitHub starts no CI on such a PR
 (close and reopen it to run CI), so `merge` leaves it open. If a ruleset requires approvals,
-add the app as a bypass actor so `merge` can merge without one.
+add the app as a bypass actor so `merge` can merge without one. Replacing the previous update
+force-pushes the default branch, which the bypass must also allow (a ruleset bypass does; classic
+branch protection needs the app under *Allow force pushes*); otherwise the update is added as a
+new commit. A tagged commit, or an update that was squash-merged by hand, is never replaced.
 
 Changes an SDK release needs beyond the pins can be prepared on a branch named
 `sdk/<version>`, e.g. `sdk/0.4.0`; the update PR then comes from that branch, so they merge
