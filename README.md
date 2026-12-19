@@ -286,7 +286,7 @@ Actions variable `SDK_UPDATE_CHECK`, set in the repository or once for a whole o
 | unset | Nothing on a schedule. *Actions → sdk-update → Run workflow* lists newer `SlavRim.ModSdk` / `SlavRim.ModTool` versions in the run summary. |
 | `issue` | Weekly, one "SDK update available" issue stays open while a newer version exists and closes once the pins are current. Close it by hand to skip that version until a newer one is out. No secrets needed. |
 | `pr` | Weekly, by hand, and right after each SDK release: pins the new version, runs `sync` and `verify`, and opens an "Update SDK to X" PR. |
-| `merge` | As `pr`, then merges the PR once its CI passes. |
+| `merge` | As `pr`, then merges the PR once its CI passes, squashed into one commit (rebased if the repository disallows squash merges). |
 
 `pr` and `merge` work best with a GitHub App: put its id in the Actions variable
 `SDK_BOT_APP_ID` and its private key in the secret `SDK_BOT_PRIVATE_KEY`, and install it on
@@ -299,7 +299,8 @@ add the app as a bypass actor so `merge` can merge without one.
 
 Changes an SDK release needs beyond the pins can be prepared on a branch named
 `sdk/<version>`, e.g. `sdk/0.4.0`; the update PR then comes from that branch, so they merge
-together with the pin bump.
+together with the pin bump. `merge` merges such a branch with a merge commit instead of
+squashing it, so its commits stay on the default branch.
 
 This repository uses `merge`.
 
