@@ -11,9 +11,9 @@ name: sdk-update
 #            that version until a newer one is out. Needs no secrets.
 #   pr       update job: pins the new version, regenerates files (rim-mod-tool sync, which also
 #            brings this workflow and build.yml up to date with ExampleMod's, except one with an
-#            sdk-update.ignore or build.ignore file in the root), verifies the build, and opens
-#            an "Update SDK to X" PR. Runs weekly, by hand, and right after a release when the
-#            ModSdk release workflow notifies the repository.
+#            sdk-update.ignore or build.ignore file in the root, or on an sdk/<version> branch),
+#            verifies the build, and opens an "Update SDK to X" PR. Runs weekly, by hand, and
+#            right after a release when the ModSdk release workflow notifies the repository.
 #   merge    as pr, then lands the PR once its CI passes: as one commit on top of the default
 #            branch, or with a merge commit for an sdk/<version> branch (see below). When the
 #            default branch's last commit is itself an earlier SDK update, that commit is
@@ -361,9 +361,18 @@ jobs:
           echo "::error::Could not install $VERSION from NuGet."
           exit 1
 
+      # sync also replaces the workflows with ExampleMod's latest. Not on an sdk/<version> branch:
+      # its own workflow changes, prepared for that release, would be undone.
       - name: Regenerate files
         if: steps.pin.outputs.skip != 'true'
-        run: dotnet tool run rim-mod-tool -- sync
+        env:
+          BRANCH: ${{ steps.branch.outputs.name }}
+        run: |
+          dotnet tool run rim-mod-tool -- sync
+          if [ "$BRANCH" != "$UPDATE" ] && ! git diff --quiet -- .github/workflows; then
+            echo "::notice::Keeping $BRANCH's own workflows; they are synced on later updates."
+            git checkout -- .github/workflows
+          fi
 
       - name: Build and verify all versions
         if: steps.pin.outputs.skip != 'true'
