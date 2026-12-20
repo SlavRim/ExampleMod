@@ -7,7 +7,8 @@ multi-version configuration, local path setup, deployment, and verification.
 This folder is self-contained. It does not reference the SDK source tree, so you can
 copy it out of this repository and use it as the starting point for your own mod.
 Keep `.github/workflows/`: `build.yml` builds and releases your mod, and `sdk-update.yml`
-tells you when a newer SDK is out (see [CI](#ci)).
+tells you when a newer SDK is out (see [CI](#ci)). `rim-mod-tool sync` keeps both current
+with this repository's; to keep one you customize, add `sdk-update.ignore` or `build.ignore` to the mod's root.
 
 ## Description
 
@@ -327,12 +328,13 @@ Actions variable `SDK_UPDATE_CHECK`, set in the repository or once for a whole o
 |---|---|
 | unset | Nothing on a schedule. *Actions → sdk-update → Run workflow* lists newer `SlavRim.ModSdk` / `SlavRim.ModTool` versions in the run summary. |
 | `issue` | Weekly, one "SDK update available" issue stays open while a newer version exists and closes once the pins are current. Close it by hand to skip that version until a newer one is out. No secrets needed. |
-| `pr` | Weekly, by hand, and right after each SDK release: pins the new version, runs `sync` and `verify`, and opens an "Update SDK to X" PR. |
+| `pr` | Weekly, by hand, and right after each SDK release: pins the new version, runs `sync` (which also updates `sdk-update.yml` and `build.yml` to ExampleMod's latest, except one with an `sdk-update.ignore` or `build.ignore` file) and `verify`, and opens an "Update SDK to X" PR. |
 | `merge` | As `pr`, then lands the PR as one commit once its CI passes. If the default branch's last commit is an earlier SDK update, that commit is replaced instead, so back-to-back updates don't leave a trail of commits. |
 
 `pr` and `merge` work best with a GitHub App: put its id in the Actions variable
 `SDK_BOT_APP_ID` and its private key in the secret `SDK_BOT_PRIVATE_KEY`, and install it on
-the repository with Contents and Pull requests read/write. In the SlavRim organization this
+the repository with Contents and Pull requests read/write, and Workflows read/write so the
+PR can include the updated workflows (without it, the PR leaves them as they are). In the SlavRim organization this
 is already set up; install the app on a mod's repository and each SDK release reaches it
 within minutes. Without an app, the workflow uses `GITHUB_TOKEN`: enable *Allow GitHub
 Actions to create and approve pull requests*, and note that GitHub starts no CI on such a PR
