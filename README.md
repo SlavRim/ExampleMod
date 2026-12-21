@@ -134,6 +134,8 @@ dotnet tool run rim-mod-tool build -c Release                  # build and deplo
 dotnet tool run rim-mod-tool verify                            # build all versions (Release) and validate output
 dotnet tool run rim-mod-tool verify --version 1.7 --no-build
 dotnet tool run rim-mod-tool update                            # update SDK/tool pins to latest NuGet versions
+dotnet tool run rim-mod-tool version patch                     # tag and push the next release (see Releasing)
+dotnet tool run rim-mod-tool publish --change-note "..."       # upload the tagged release to the Steam Workshop
 ```
 
 `build` and `dev` build the `_DEBUG` configuration by default and `verify` builds
@@ -223,8 +225,8 @@ framework, configuration, git commit, and UTC build time.
 
 The mod version is not written anywhere in the project: it comes from the nearest `vX.Y.Z`
 git tag (`1.2.0` on the tagged commit, `1.2.1-dev.3` three commits later, `0.0.0-dev`
-without tags). Tag a commit to release it; `rim-mod-tool publish` refuses untagged builds
-unless `--force` is passed. See
+without tags). To release a version, tag it with `rim-mod-tool version` (see
+[Releasing](#releasing)). See
 [Mod version](https://github.com/SlavRim/ModSdk/blob/main/docs/usage/build-and-deploy.md#mod-version).
 
 At startup the mod logs:
@@ -236,6 +238,64 @@ At startup the mod logs:
 The same values are embedded as `AssemblyMetadataAttribute`s and read by
 `src/BuildMetadata.cs`. `rim-mod-tool setup` adds this file to a mod it switches to
 the SDK.
+
+## Releasing
+
+A release is a `vX.Y.Z` tag. Commit and push your changes, then tag the commit:
+
+```powershell
+dotnet tool run rim-mod-tool version patch       # 1.2.0 -> 1.2.1; or minor, major
+dotnet tool run rim-mod-tool version 1.3.0       # an explicit version
+```
+
+`version` fetches the remote's tags, refuses a version that is not above the latest
+`vX.Y.Z` tag (`patch`, `minor` and `major` bump that tag, starting from `0.0.0`), tags the
+current commit and pushes the tag. It asks before tagging when the working tree has
+uncommitted changes, and offers to push the current branch first when the remote does not
+have the commit yet. If the tag push fails, the local tag is deleted again, so you can rerun
+it. `--yes` answers every question with yes (required without a terminal), `--remote NAME`
+picks the remote (default: the one the branch tracks, then `origin`), and `--no-push` only
+tags locally. The same by hand:
+
+```powershell
+git tag v1.3.0
+git push origin v1.3.0
+```
+
+Pushing the tag runs [CI](#ci), which builds the tagged version and attaches
+`<ModName>.zip` to a GitHub release.
+
+### Publishing to the Steam Workshop
+
+`rim-mod-tool publish` builds every game version in Release, runs `verify`, and uploads
+the mod through the Steamworks API. The Steam client must be running and logged in to an
+account that owns RimWorld. Publish from the tagged commit: `publish` refuses a build that
+is not a release version (`1.2.1-dev.3`, `0.0.0-dev`) unless `--force` is passed.
+
+The first publication creates the Workshop item, private until you change its visibility,
+and saves its id to `Assets/About/PublishedFileId.txt`; commit that file:
+
+```powershell
+dotnet tool run rim-mod-tool publish --create --change-note "First release"
+```
+
+Later publications update that item:
+
+```powershell
+dotnet tool run rim-mod-tool version patch
+dotnet tool run rim-mod-tool publish --change-note "Fix a crash when loading saves"
+```
+
+An update uploads the content and the tags (`Mod` plus every supported game version), and
+keeps the title and description edited on Steam (unless `--sync-metadata`), the preview
+image (unless `--sync-preview`), and the visibility (unless `--visibility`). The
+description comes from the [Description](#description) section, and the preview from
+`Assets/About/Preview.png`, or `Preview.gif` for an animated one (at most 1 MB).
+
+`--dry-run` builds, verifies, and lists everything that would be uploaded without
+contacting Steam. See
+[Publishing to the Steam Workshop](https://github.com/SlavRim/ModSdk/blob/main/docs/usage/publishing.md)
+for the full requirements and options.
 
 ## Version definitions
 
@@ -318,7 +378,7 @@ Available symbols: `RW_1_3` … `RW_1_7`, and `RW_1_3_OR_GREATER` … `RW_1_7_OR
 - builds and verifies all versions in Release with `verify`
 - packages the universal mod zip as `<ModName>.zip`, with `ModName` read from the project,
   so the workflow needs no changes when the mod is renamed or copied
-- creates a GitHub release for `v*` tags
+- creates a GitHub release with the zip for `v*` tags (see [Releasing](#releasing))
 
 `.github/workflows/sdk-update.yml` keeps the mod on the latest SDK. It is opt-in, through the
 Actions variable `SDK_UPDATE_CHECK`, set in the repository or once for a whole organization
@@ -371,5 +431,6 @@ opens a PR, merged once its CI passes, whenever SlavRim/ModSdk publishes a versi
 - `ExampleMod.slnx` — solution with one configuration per game version.
 - `src/` — C# mod project.
 - `Assets/` — `About`, translations, and `LoadFolders.xml`.
+- `Assets/About/PublishedFileId.txt` — the Workshop item id, written by the first `publish --create`.
 - `Generated/` — version metadata generated by `rim-mod-tool`.
 - `LocalPaths.props.example` — local game path template.

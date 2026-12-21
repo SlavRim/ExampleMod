@@ -41,6 +41,9 @@ rim-mod-tool verify -c Debug             # validate the debug build instead
 rim-mod-tool package --build             # build Release and package a universal zip
 rim-mod-tool update                      # update SDK/tool pins to latest NuGet versions
 rim-mod-tool update --check              # fail when pins are out of date
+rim-mod-tool version patch               # tag HEAD with the next vX.Y.Z (or minor, major, X.Y.Z) and push the tag
+rim-mod-tool publish --change-note TEXT  # build, verify, and upload to the Steam Workshop
+rim-mod-tool publish --dry-run           # show what would be uploaded, without contacting Steam
 ```
 
 Direct project builds:
@@ -80,6 +83,19 @@ Add a version with:
 rim-mod-tool add-version --version 1.8 --ref-package 1.8.5033
 ```
 
+## Versioning and releases
+
+- The mod version comes from the nearest `vX.Y.Z` git tag (`1.2.1-dev.3` three commits after
+  `v1.2.0`, `0.0.0-dev` without tags). Never write a version into the project files.
+- Release with `rim-mod-tool version patch|minor|major|X.Y.Z`: it checks the version is above
+  the latest tag (the remote's included), tags `HEAD`, and pushes the tag, which makes CI
+  attach the mod zip to a GitHub release.
+- `rim-mod-tool publish` uploads to the Steam Workshop and refuses untagged builds unless
+  `--force`. The first run (`--create`) writes `Assets/About/PublishedFileId.txt`, which must be
+  committed. The Workshop description comes from the `DESCRIPTION` section of `README.md`.
+- Tagging, pushing, and publishing are visible to others: only run `version` or `publish` when
+  asked to. Use `publish --dry-run` to check a release.
+
 ## Layout
 
 - `src/` — C# project and source.
@@ -89,6 +105,7 @@ rim-mod-tool add-version --version 1.8 --ref-package 1.8.5033
 - `build/ExampleMod/` — packaged, game-ready output.
 - `LocalPaths.props` — local machine paths, generated and git-ignored.
 - `versions.json` — supported game versions.
+- `Assets/About/PublishedFileId.txt` — Steam Workshop item id, once published.
 
 ## Version-specific code
 

@@ -3,6 +3,7 @@
 	<name>ExampleMod</name>
 	<author>Sl4vP0weR</author>
 	<packageId>Sl4vP0weR.ExampleMod</packageId>
+	<url>https://github.com/SlavRim/ExampleMod</url>
 	<supportedVersions>
 		<li>1.3</li>
 		<li>1.4</li>
