@@ -388,8 +388,8 @@ Actions variable `SDK_UPDATE_CHECK`, set in the repository or once for a whole o
 |---|---|
 | unset | Nothing on a schedule. *Actions → sdk-update → Run workflow* lists newer `SlavRim.ModSdk` / `SlavRim.ModTool` versions in the run summary. |
 | `issue` | Weekly, one "SDK update available" issue stays open while a newer version exists and closes once the pins are current. Close it by hand to skip that version until a newer one is out. No secrets needed. |
-| `pr` | Weekly, by hand, and right after each SDK release: pins the new version, runs `sync` (which also updates `sdk-update.yml` and `build.yml` to ExampleMod's latest, except one with an `sdk-update.ignore` or `build.ignore` file) and `verify`, and opens an "Update SDK to X" PR. |
-| `merge` | As `pr`, then lands the PR as one commit once its CI passes. If the default branch's last commit is an earlier SDK update, that commit is replaced instead, so back-to-back updates don't leave a trail of commits. |
+| `pr` | Weekly, by hand, and right after each SDK release: pins the new version, runs `sync` (which also updates `sdk-update.yml`, `build.yml` and `AGENTS.md` to ExampleMod's latest, except one with an `sdk-update.ignore`, `build.ignore` or `AGENTS.ignore` file) and `verify`, and opens an "Update SDK to X" PR. A run after a release waits until NuGet serves the new version. Every run syncs even when the pins are current, so changes to ExampleMod's synced files arrive without an SDK release, as a "Sync files with template" PR; nothing is opened when `sync` changes nothing. |
+| `merge` | As `pr`, then lands the PR as one commit once its CI passes. If the default branch's last commit is an earlier SDK update or sync, that commit is replaced instead, so back-to-back updates don't leave a trail of commits. |
 
 `pr` and `merge` work best with a GitHub App: put its id in the Actions variable
 `SDK_BOT_APP_ID` and its private key in the secret `SDK_BOT_PRIVATE_KEY`, and install it on
