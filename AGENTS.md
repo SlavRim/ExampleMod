@@ -107,6 +107,25 @@ rim-mod-tool add-version --version 1.8 --ref-package 1.8.5033
 - `versions.json` — supported game versions.
 - `Assets/About/PublishedFileId.txt` — Steam Workshop item id, once published.
 
+## Game directory
+
+To find the RimWorld install (game assemblies, `Data/`, `Mods/`, `Version.txt`) for a game
+version (`defaultVersion` in `versions.json` unless you are working on another one), check in order:
+
+1. `LocalPaths.props` in the repository root: a `<GameDir>` element per installed game
+   version, selected by its `Condition="'$(GameVersion)' == 'X.Y'"`. Use the one for that
+   version; an unconditional `<GameDir>` applies to any version.
+2. The `GAME_DIR` environment variable, when `LocalPaths.props` is missing or has no `GameDir`
+   for that version. `GAME_DIR` usually points at the install of the `defaultVersion` in
+   `versions.json`.
+3. Memory: a game directory recorded in an earlier session.
+4. Otherwise, run `rim-mod-tool setup` to detect installs and write `LocalPaths.props`, or ask
+   the user for the path.
+
+The build checks the first two in the same order, and `-p:GameDir=...` overrides both. Check the
+install's `Version.txt` to confirm its game version, especially when using `GAME_DIR` for a
+version other than the default. `LocalPaths.props` is git-ignored; do not commit it.
+
 ## Version-specific code
 
 Use generated symbols, not configuration names:
