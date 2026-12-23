@@ -11,6 +11,8 @@ public sealed class Mod : Verse.Mod
         SayHelloWorld();
         Log.Message($"[{BuildMetadata.ModName}] {BuildMetadata.Summary}".Colorize(Color.cyan));
     }
-    private static void SayHelloWorld([CallerFilePath] string file = null, [CallerMemberName] string member = null, [CallerLineNumber] int line = 0) => 
-        Log.Message($"Hello, world!\n{file} {member}:{line}".Colorize(Color.cyan));
+    private static void SayHelloWorld([CallerFilePath] string? file = null, [CallerMemberName] string? member = null, [CallerLineNumber] int line = 0) => 
+        // Language data is not loaded while mods are constructed, so translate once loading finishes.
+        LongEventHandler.ExecuteWhenFinished(() =>
+            Log.Message(Translations.HelloWorld(file!, member!, line).Colorize(Color.cyan)));
 }
