@@ -235,9 +235,10 @@ At startup the mod logs:
 [ExampleMod] 1.2.1-dev.3, target 1.7 (net10.0), 1.7_DEBUG, commit 846d66f
 ```
 
-The same values are embedded as `AssemblyMetadataAttribute`s and read by
-`src/BuildMetadata.cs`. `rim-mod-tool setup` adds this file to a mod it switches to
-the SDK.
+The same values are embedded as `AssemblyMetadataAttribute`s and read by the
+`BuildMetadata` class the SDK generates in the project's `RootNamespace`
+(`BuildMetadata.Summary`, `.Version`, `.PackageId`, ...). See
+[Build metadata](https://github.com/SlavRim/ModSdk/blob/main/docs/usage/build-and-deploy.md#build-metadata).
 
 ## Releasing
 
