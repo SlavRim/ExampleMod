@@ -107,6 +107,12 @@ rim-mod-tool add-version --version 1.8 --ref-package 1.8.5033
 - `versions.json` — supported game versions.
 - `Assets/About/PublishedFileId.txt` — Steam Workshop item id, once published.
 
+## README
+
+`README.md` holds only the mod's description, supported versions, credits, and functionality.
+Do not put build, development, or deployment instructions in it: the
+[Mod SDK](https://github.com/SlavRim/ModSdk) reference is enough to look those up.
+
 ## Game directory
 
 To find the RimWorld install (game assemblies, `Data/`, `Mods/`, `Version.txt`) for a game
