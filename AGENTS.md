@@ -263,6 +263,17 @@ Keep every translation up to date whenever you work on the code:
 - `rim-mod-tool verify` warns when a language's keys differ from English; resolve those warnings
   before considering a change complete.
 
+## Save data (Scribe keys)
+
+- Use `nameof(field)` for the key of every Scribe call in `ExposeData`
+  (`Scribe_Values.Look(ref myField, nameof(myField));`), not a string literal. Fall back to a
+  `const string` only when `nameof` cannot name the value, such as a key that must differ from the
+  field name.
+- The key is written into save files, so renaming a field that already shipped renames its save
+  key too and silently drops the saved value. Before renaming a shipped field, keep its old key as
+  a `const string` (`private const string OldMyField = "myField";`) and pass it to the Scribe call
+  in `ExposeData`.
+
 ## Notes
 
 - Requires .NET SDK 10.
