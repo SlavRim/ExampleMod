@@ -13,7 +13,7 @@
 		<BuildType Name="1.6" />
 	</Configurations>
 	<Folder Name="/Solution items/">
-		<File Path="../../../../dev/ModSdk/ExampleMod/README.md" />
+		<File Path="README.md" />
 		<File Path=".config/dotnet-tools.json" />
 		<File Path=".gitignore" />
 		<File Path="AGENTS.md" />

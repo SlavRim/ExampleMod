@@ -54,7 +54,9 @@ They are restored from NuGet by default, so no `Directory.Build.props` or manual
 import is required.
 
 For local SDK development, copy the SDK repository's `NuGet.config.example` to
-`NuGet.config`, pack the packages into `artifacts/local-packages`, and then build.
+`NuGet.config`, pack the packages into `artifacts/local-packages`
+(`rim-sdk-tool pack --release --version X.Y.Z --output artifacts/local-packages`), pin that version
+with `rim-mod-tool update --package-version X.Y.Z`, and then build.
 Delete `NuGet.config` to restore from nuget.org again.
 
 ## How the SDK is wired
@@ -221,7 +223,7 @@ ExampleMod/build/ExampleMod/
 
 `LoadFolders.xml` selects the matching version folder at runtime. Each version
 folder also contains `build-info.json` with the mod version, game version, target
-framework, configuration, git commit, and UTC build time.
+framework, configuration, git commit, and the UTC compile time of the assembly.
 
 The mod version is not written anywhere in the project: it comes from the nearest `vX.Y.Z`
 git tag (`1.2.0` on the tagged commit, `1.2.1-dev.3` three commits later, `0.0.0-dev`
