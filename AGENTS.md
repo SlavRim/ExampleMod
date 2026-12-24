@@ -54,6 +54,13 @@ dotnet build src/ExampleMod.csproj -c 1.6_DEBUG
 dotnet build ExampleMod.slnx -c 1.7_DEBUG
 ```
 
+Always build every supported game version, never a single one: run `rim-mod-tool verify`, or
+`rim-mod-tool build` when you need the Debug configuration. Do not pass `--version` or build one
+`-c <version>_DEBUG` configuration to check a change; a change that compiles for one version can
+break another. Building specific versions also still ships them all into the single shared build
+folder, so a partial build leaves it with a mix of fresh and stale versions. Building all versions
+keeps it consistent.
+
 ## Source of truth
 
 `versions.json` defines the supported game versions and `defaultVersion`.
