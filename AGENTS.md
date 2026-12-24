@@ -54,12 +54,31 @@ dotnet build src/ExampleMod.csproj -c 1.6_DEBUG
 dotnet build ExampleMod.slnx -c 1.7_DEBUG
 ```
 
-Always build every supported game version, never a single one: run `rim-mod-tool verify`, or
-`rim-mod-tool build` when you need the Debug configuration. Do not pass `--version` or build one
-`-c <version>_DEBUG` configuration to check a change; a change that compiles for one version can
-break another. Building specific versions also still ships them all into the single shared build
-folder, so a partial build leaves it with a mix of fresh and stale versions. Building all versions
-keeps it consistent.
+### Building
+
+Always run the full `rim-mod-tool build` and `rim-mod-tool verify` (all versions), not only the
+version you are working on. Code is shared across versions through `#if RW_X_Y` branches, so a
+change that compiles for one version can break another. Fix every compile error, warning and
+verify failure in any version. Do not use `-p:Deploy=false`.
+
+### A missing game directory is expected, not an issue
+
+Only some game versions are installed on a given machine, usually just the `defaultVersion`
+(`GAME_DIR` points at it). For the other versions the build cannot see a matching game folder
+and reports that it cannot deploy, for example:
+
+- `Refusing to deploy a X build into '<GAME_DIR>' (installed version: Y)`
+
+This only means no install for that version is configured (`LocalPaths.props` has no matching
+`<GameDir Condition="'$(GameVersion)' == 'X.Y'">`). It is not a code problem. Do not change
+`GAME_DIR`, `versions.json` or the SDK because of it. Only add a per-version `<GameDir>` when
+the user provides that install path.
+
+When reporting, separate the two kinds of result:
+
+- Real failures (compile errors, warnings, verify checks): fix them in every version.
+- "No game directory / cannot deploy" for a version: expected. Say that version was not
+  deployed or tested in game, and do not count it as a failure.
 
 ## Source of truth
 
