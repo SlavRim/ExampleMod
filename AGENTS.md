@@ -229,6 +229,25 @@ Applying patches:
   failing compatibility patch does not break the rest.
 - Patches for only some game versions go inside `#if RW_...` blocks covering the whole patch class.
 
+## Implicit use
+
+Mark every type that is used from outside the compiled code, as seen by static analysis, with
+`[UsedImplicitly(ImplicitUseTargetFlags.WithMembers)]` (`JetBrains.Annotations`). That covers:
+
+- Mod API types other mods call or reference by reflection (public classes, interfaces, settings,
+  defs' `Worker`/`CompClass` types, and so on).
+- Harmony patch classes: the attribute patches and their `Prefix`/`Postfix`/`Transpiler`/`Finalizer`
+  methods are only ever called by Harmony, so they look unused without it.
+- Types and members the game instantiates or reads by name: `Def`/`Comp`/`ThingClass` classes
+  referenced from XML, and fields filled from XML or `ExposeData`.
+
+Put it on the type with `WithMembers` rather than on each member, so the members are covered too.
+
+Mark only types that are really used implicitly, that is, never referenced from the assembly's own
+code. A type the assembly uses explicitly does not get the attribute: the `Mod` class, for
+example, is referenced by the code (`Mod.Instance`), whereas Harmony patch classes are
+only discovered by `PatchAll`, so they need it.
+
 ## Translations
 
 Keyed strings live in `Assets/Languages/<Language>/Keyed/<Language>.xml`; English is the reference.
