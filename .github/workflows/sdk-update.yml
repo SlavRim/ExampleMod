@@ -221,6 +221,8 @@ jobs:
         with:
           token: ${{ steps.app.outputs.token || github.token }}
           fetch-depth: 0
+          # Mods that reference assemblies from git submodules (external/) need them to verify.
+          submodules: true
 
       - name: Setup .NET
         uses: actions/setup-dotnet@v4
