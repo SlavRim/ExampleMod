@@ -63,22 +63,26 @@ verify failure in any version. Do not use `-p:Deploy=false`.
 
 ### A missing game directory is expected, not an issue
 
-Only some game versions are installed on a given machine, usually just the `defaultVersion`
-(`GAME_DIR` points at it). For the other versions the build cannot see a matching game folder
-and reports that it cannot deploy, for example:
+"Deploy" means copying the built mod into the game's `Mods/` folder so it can be tested in
+game. It does not commit, push or publish anything.
 
-- `Refusing to deploy a X build into '<GAME_DIR>' (installed version: Y)`
+Only some game versions are installed on a given machine, usually just the `defaultVersion`
+(`GAME_DIR` points at it). For the other versions the build cannot see a matching game folder.
+It still compiles that version into `build/`, skips the copy into the game and says so, for
+example:
+
+- `GameDir '<GAME_DIR>' is game Y, not X; skipping deploy of the X build`
 
 This only means no install for that version is configured (`LocalPaths.props` has no matching
-`<GameDir Condition="'$(GameVersion)' == 'X.Y'">`). It is not a code problem. Do not change
-`GAME_DIR`, `versions.json` or the SDK because of it. Only add a per-version `<GameDir>` when
-the user provides that install path.
+`<GameDir Condition="'$(GameVersion)' == 'X.Y'">`). It is not a code problem. Do not clear or
+change `GAME_DIR`, change `versions.json` or the SDK because of it. Only add a per-version
+`<GameDir>` when the user provides that install path.
 
 When reporting, separate the two kinds of result:
 
 - Real failures (compile errors, warnings, verify checks): fix them in every version.
-- "No game directory / cannot deploy" for a version: expected. Say that version was not
-  deployed or tested in game, and do not count it as a failure.
+- "No game directory / skipping deploy" for a version: expected. Say that version was built
+  but not copied to the game or tested in game, and do not count it as a failure.
 
 ## Source of truth
 
