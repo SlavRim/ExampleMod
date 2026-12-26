@@ -110,7 +110,7 @@ Do not edit generated files by hand. Remove a version by deleting its
 Add a version with:
 
 ```powershell
-rim-mod-tool add-version --version 1.8 --ref-package 1.8.5033
+rim-mod-tool add-version --version 1.8 --ref-package 1.8.5033 --harmony 3.*-*
 ```
 
 ## Versioning and releases
@@ -185,16 +185,28 @@ and `DEBUG` for `_DEBUG` configurations.
 
 ## Harmony
 
-Harmony is optional: add it only when the mod needs to patch game (or other mods') code. Harmony 2
+Harmony is optional: add it only when the mod needs to patch game (or other mods') code. Harmony
 is provided at runtime by the Harmony mod (`brrainz.harmony`). To integrate it:
 
-1. Reference it for compiling only, so `0Harmony.dll` is not shipped:
+1. Enable it in `src/ExampleMod.csproj`:
 
    ```xml
-   <ItemGroup>
-   	<PackageReference Include="Lib.Harmony" Version="3.*-*" ExcludeAssets="runtime" PrivateAssets="all" />
-   </ItemGroup>
+   <PropertyGroup>
+   	<Harmony>true</Harmony>
+   </PropertyGroup>
    ```
+
+   The SDK then adds a compile-only `Lib.Harmony` reference (`0Harmony.dll` is not shipped) whose
+   version depends on the game version being built. The versions come from the `harmony` field of
+   each entry in `versions.json` (for example `2.2.*` for 1.3 and 1.4, `2.3.*` for 1.5, `2.4.*` for
+   1.6, `3.*-*` for 1.7); run `rim-mod-tool sync` after editing it. An entry without `harmony`
+   uses the one of the lowest game version that has it. `add-version --harmony VERSION` sets it
+   for a new version.
+
+   Do not add your own `<PackageReference Include="Lib.Harmony" ... />` and do not pin one
+   Harmony version for the whole mod: each game version ships a different Harmony, so a single
+   pinned version fails to compile or misbehaves on the others. Version-specific Harmony API
+   differences go in `#if RW_...` blocks.
 
    Optionally add `<Using Include="HarmonyLib" />` (or a `global using HarmonyLib;`).
 2. Declare the dependency in `Assets/About/About.xml`:

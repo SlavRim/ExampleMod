@@ -307,6 +307,7 @@ for the full requirements and options.
 - `version`
 - `targetFramework` (`net48` or `net10.0`)
 - `refPackage` (`Krafs.Rimworld.Ref` version)
+- `harmony` (optional `Lib.Harmony` version for mods that set `<Harmony>true</Harmony>`)
 - `executable`
 - `managedSubdir` (empty means the game root, as used by 1.7+)
 - `localRefsSupported`
