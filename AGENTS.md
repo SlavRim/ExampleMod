@@ -331,11 +331,23 @@ Keep every translation up to date whenever you work on the code:
 
 ## Code style
 
-`.editorconfig` holds the code style (4-space indent in every file type; in C#, Allman braces, `var`,
-file-scoped namespaces, single statements without braces). Follow it. `rim-mod-tool sync`
-replaces it with the latest shared one, so put rules for this mod only in `src/.editorconfig`.
-The style rules are reported as build warnings (`IDE...`): fix them in the code you touch. Wrap long
-conditions with the operator at the end of the line (`a &&` newline `b`); that one is not reported.
+This section applies to a mod that has an `.editorconfig`. Without one (a mod that never included it), the
+code style is not enforced: skip the steps below and match the surrounding code.
+
+`.editorconfig` in the solution root is the code style: read it, and its comments, for what the style is.
+`rim-mod-tool sync` replaces it with the latest shared one, so put rules for this mod only in
+`src/.editorconfig`.
+Follow it strictly in every file you write or change. Its rules are reported as build warnings (`IDE...`),
+but not all of them (wrapping and alignment are not), so after making changes, always run both steps
+from the solution root:
+
+1. `dotnet format style --severity warn` fixes the reported `IDE...` warnings (add `--diagnostics IDE0005`
+   and so on for one rule). Build again to confirm none remain.
+2. `dotnet jb cleanupcode ExampleMod.slnx` applies the rest (wrapping, alignment). It reformats whole
+   files, so review the diff.
+
+If `dotnet jb` is not found, the `jb` tool is not in this mod's tool manifest: run `rim-mod-tool update`
+to add it (it installs a large package, so it can take a few minutes), then `dotnet tool restore`.
 
 ## Notes
 

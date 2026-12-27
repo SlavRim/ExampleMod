@@ -97,6 +97,19 @@ dotnet_style_parentheses_in_other_binary_operators = always_for_clarity:warning
 dotnet_style_parentheses_in_relational_binary_operators = always_for_clarity:warning
 dotnet_style_parentheses_in_other_operators = always_for_clarity:warning
 
+# Wrapped arguments and parameters line up with the first one (Rider/ReSharper; the compiler's
+# formatter has no setting for it, so dotnet format does not enforce it).
+resharper_csharp_align_multiline_argument = true
+resharper_csharp_align_multiline_parameter = true
+
+# Lines that run past the limit are wrapped: arguments, parameters and chained calls (Rider/ReSharper only).
+max_line_length = 120
+resharper_csharp_max_line_length = 120
+resharper_csharp_wrap_arguments_style = wrap_if_long
+resharper_csharp_wrap_parameters_style = wrap_if_long
+resharper_csharp_wrap_chained_method_calls = wrap_if_long
+resharper_csharp_wrap_after_dot_in_method_calls = false
+
 # Naming: PascalCase types, members and constants, I-prefixed interfaces. Fields are not
 # constrained: fields filled from XML (defs, comps) must keep the XML's camelCase names.
 dotnet_naming_rule.interfaces_should_begin_with_i.severity = warning
