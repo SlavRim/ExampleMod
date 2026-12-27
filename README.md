@@ -7,7 +7,7 @@ multi-version configuration, local path setup, deployment, and verification.
 This folder is self-contained. It does not reference the SDK source tree, so you can
 copy it out of this repository and use it as the starting point for your own mod.
 Keep `.github/workflows/`: `build.yml` builds and releases your mod, and `sdk-update.yml`
-tells you when a newer SDK is out (see [CI](#ci)). `rim-mod-tool sync` keeps both current
+tells you when a newer SDK is out (see [CI](#ci)). `rim-mod-tool update` (which runs `sync`) keeps both current
 with this repository's; to keep one you customize, add `sdk-update.ignore` or `build.ignore` to the mod's root.
 
 ## Description
@@ -392,7 +392,7 @@ Actions variable `SDK_UPDATE_CHECK`, set in the repository or once for a whole o
 |---|---|
 | unset | Nothing on a schedule. *Actions → sdk-update → Run workflow* lists newer `SlavRim.ModSdk` / `SlavRim.ModTool` versions in the run summary. |
 | `issue` | Weekly, one "SDK update available" issue stays open while a newer version exists and closes once the pins are current. Close it by hand to skip that version until a newer one is out. No secrets needed. |
-| `pr` | Weekly, by hand, and right after each SDK release: pins the new version, runs `sync` (which also updates `sdk-update.yml`, `build.yml` and `AGENTS.md` to ExampleMod's latest, except one with an `sdk-update.ignore`, `build.ignore` or `AGENTS.ignore` file) and `verify`, and opens an "Update SDK to X" PR. A run after a release waits until NuGet serves the new version. Every run syncs even when the pins are current, so changes to ExampleMod's synced files arrive without an SDK release, as a "Sync files with template" PR; nothing is opened when `sync` changes nothing. |
+| `pr` | Weekly, by hand, and right after each SDK release: pins the new version and runs `update` (which runs `sync`, also updating `sdk-update.yml`, `build.yml`, `AGENTS.md` and `.editorconfig` to ExampleMod's latest, except one with an `sdk-update.ignore`, `build.ignore`, `AGENTS.ignore` or `editorconfig.ignore` file) and `verify`, and opens an "Update SDK to X" PR. A run after a release waits until NuGet serves the new version. Every run syncs even when the pins are current, so changes to ExampleMod's synced files arrive without an SDK release, as a "Sync files with template" PR; nothing is opened when `sync` changes nothing. |
 | `merge` | As `pr`, then lands the PR as one commit once its CI passes. If the default branch's last commit is an earlier SDK update or sync, that commit is replaced instead, so back-to-back updates don't leave a trail of commits. |
 
 `pr` and `merge` work best with a GitHub App: put its id in the Actions variable
@@ -418,8 +418,7 @@ This repository uses `merge`.
 To update by hand:
 
 ```powershell
-dotnet tool run rim-mod-tool update
-dotnet tool run rim-mod-tool sync
+dotnet tool run rim-mod-tool update   # recommended: updates the pins, then runs sync
 dotnet tool run rim-mod-tool verify
 ```
 

@@ -9,7 +9,7 @@ name: sdk-update
 #   issue    report job, weekly: keeps one "SDK update available" issue open while a newer
 #            version exists and closes it once the pins are current. Closing it by hand skips
 #            that version until a newer one is out. Needs no secrets.
-#   pr       update job: pins the new version, regenerates files (rim-mod-tool sync, which also
+#   pr       update job: pins the new version, regenerates files (rim-mod-tool update, which runs sync and also
 #            brings this workflow, build.yml and AGENTS.md up to date with ExampleMod's, except
 #            one with an ignore file in the root; the workflows not on an sdk/<version> branch),
 #            verifies the build, and opens an "Update SDK to X" PR. Runs weekly, by hand, and
@@ -115,11 +115,10 @@ jobs:
               echo
               sed 's/^/- /' <<< "$changes"
               echo
-              echo "Update, regenerate, and check the build:"
+              echo "Update (it also regenerates the files) and check the build:"
               echo
               echo '```'
               echo "dotnet tool run rim-mod-tool update"
-              echo "dotnet tool run rim-mod-tool sync"
               echo "dotnet tool run rim-mod-tool verify"
               echo '```'
               echo
@@ -377,8 +376,8 @@ jobs:
           echo "::error::Could not install $VERSION from NuGet."
           exit 1
 
-      # sync also replaces the workflows with ExampleMod's latest. Not on an sdk/<version> branch:
-      # its own workflow changes, prepared for that release, would be undone.
+      # update also synced the files, replacing the workflows with ExampleMod's latest. Not on an
+      # sdk/<version> branch: its own workflow changes, prepared for that release, would be undone.
       # The diff decides whether there is anything to propose: a pin bump, files the tool
       # generates differently, or ExampleMod's synced files changed since the last update. An
       # sdk/<version> branch is proposed even unchanged, for the commits it already holds.
@@ -387,7 +386,6 @@ jobs:
         env:
           BRANCH: ${{ steps.branch.outputs.name }}
         run: |
-          dotnet tool run rim-mod-tool -- sync
           if [ "$BRANCH" != "$UPDATE" ] && ! git diff --quiet -- .github/workflows; then
             echo "::notice::Keeping $BRANCH's own workflows; they are synced on later updates."
             git checkout -- .github/workflows
@@ -466,7 +464,7 @@ jobs:
             if [ "$workflow_changed" != true ]; then
               exit 1
             fi
-            echo "::warning::Could not push the updated workflows (give the app the Workflows read/write permission); proposing the update without them. Run rim-mod-tool sync locally to update them."
+            echo "::warning::Could not push the updated workflows (give the app the Workflows read/write permission); proposing the update without them. Run rim-mod-tool update locally to update them."
             git reset -q --soft HEAD~1
             git restore --staged --worktree --source=HEAD -- "$workflows"
             if ! git diff --cached --quiet; then

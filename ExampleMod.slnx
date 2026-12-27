@@ -15,6 +15,7 @@
 	<Folder Name="/Solution items/">
 		<File Path="README.md" />
 		<File Path=".config/dotnet-tools.json" />
+		<File Path=".editorconfig" />
 		<File Path=".gitignore" />
 		<File Path="AGENTS.md" />
 		<File Path="global.json" />
